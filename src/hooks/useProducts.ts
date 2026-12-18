@@ -1,0 +1,88 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '../lib/supabase';
+
+export interface Product {
+  id: number;
+  name: string;
+  collection: string;
+  price: string;
+  image: string;
+  images?: string[];
+  description?: string;
+  sizes?: string[];
+  status?: string;
+  created_at?: string;
+}
+
+export function useProducts() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      const mappedProducts: Product[] = (data || []).map((item) => {
+        // Fallback image logic
+        const mainImage = item.image_url || (item.images && item.images.length > 0 ? item.images[0] : '');
+        
+        // Ensure price is formatted as string if it's a number
+        const formattedPrice = typeof item.price === 'number' 
+          ? `${item.price.toFixed(2).replace('.', ',')}€` 
+          : (item.price || '0,00€');
+
+        return {
+          id: item.id,
+          name: item.name,
+          collection: item.collection || '',
+          price: formattedPrice,
+          image: mainImage,
+          images: item.images || [mainImage],
+          description: item.description || '',
+          sizes: item.sizes || [],
+          status: item.status || '',
+          created_at: item.created_at
+        };
+      });
+
+      setProducts(mappedProducts);
+    } catch (err: any) {
+      console.error('Error fetching products:', err);
+      setError(err.message || 'Failed to fetch products');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+
+    const channel = supabase
+      .channel('public:products')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'products' },
+        (payload) => {
+          fetchProducts();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  return { products, loading, error, refetch: fetchProducts };
+}

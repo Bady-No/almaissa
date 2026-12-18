@@ -808,7 +808,7 @@ const ProductModal = ({ abaya, allAbayas, viewHistory, isOpen, onClose, onAddToC
                         className="relative shrink-0 overflow-hidden"
                         style={{ aspectRatio: '3/4', borderRadius: '1px' }}
                       >
-                        <img src={img} alt="" className="w-full h-full object-cover" />
+                        <img src={img} alt="" className="w-full h-full object-cover" loading="lazy" />
                         {/* Active indicator */}
                         <motion.div
                           animate={{ opacity: currentImageIndex === i ? 1 : 0 }}
@@ -833,6 +833,7 @@ const ProductModal = ({ abaya, allAbayas, viewHistory, isOpen, onClose, onAddToC
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.97 }}
                         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                        loading="lazy"
                         className="w-full h-full object-cover object-top transition-transform duration-[3.5s] ease-out group-hover/mainimg:scale-[1.05]"
                         style={{ minHeight: '300px', maxHeight: '580px' }}
                       />
@@ -1284,6 +1285,7 @@ const ProductCard = ({ abaya, onAddToCart, onOpenModal }: { abaya: Abaya, onAddT
             className={`w-full h-full object-cover transition-transform duration-[2000ms] ease-out group-hover:scale-110 ${
               abaya.status === 'sold out' ? 'grayscale opacity-50' : ''
             }`}
+            loading="lazy"
             referrerPolicy="no-referrer"
           />
         </AnimatePresence>
@@ -2063,13 +2065,13 @@ const ContactPage = () => {
 
 // --- Main App ---
 
-const ShopPage = ({ onAddToCart, onOpenModal }: { onAddToCart: (item: CartItem) => void, onOpenModal: (abaya: Abaya) => void }) => {
+const ShopPage = ({ products, loading, onAddToCart, onOpenModal }: { products: Abaya[], loading?: boolean, onAddToCart: (item: CartItem) => void, onOpenModal: (abaya: Abaya) => void }) => {
   const [selectedCollection, setSelectedCollection] = useState<string>('All');
-  const collections = ['All', ...new Set(SIGNATURE_ABAYAS.map(a => a.collection))];
+  const collections = ['All', ...new Set(products.map(a => a.collection))];
 
   const filteredAbayas = selectedCollection === 'All'
-    ? SIGNATURE_ABAYAS
-    : SIGNATURE_ABAYAS.filter(a => a.collection === selectedCollection);
+    ? products
+    : products.filter(a => a.collection === selectedCollection);
 
   return (
     <div className="pt-32 pb-24 px-6 max-w-7xl mx-auto min-h-screen">
@@ -2112,18 +2114,30 @@ const ShopPage = ({ onAddToCart, onOpenModal }: { onAddToCart: (item: CartItem) 
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-24"
       >
         <AnimatePresence mode="popLayout">
-          {filteredAbayas.map((abaya) => (
-            <motion.div
-              layout
-              key={abaya.id}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ duration: 0.5 }}
-            >
-              <ProductCard abaya={abaya} onAddToCart={onAddToCart} onOpenModal={onOpenModal} />
-            </motion.div>
-          ))}
+          {loading ? (
+            Array.from({ length: 8 }).map((_, i) => (
+              <motion.div
+                key={`skeleton-${i}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="aspect-[3/4] overflow-hidden bg-cream/50 relative rounded-sm animate-pulse"
+              />
+            ))
+          ) : (
+            filteredAbayas.map((abaya) => (
+              <motion.div
+                layout
+                key={abaya.id}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ duration: 0.5 }}
+              >
+                <ProductCard abaya={abaya} onAddToCart={onAddToCart} onOpenModal={onOpenModal} />
+              </motion.div>
+            ))
+          )}
         </AnimatePresence>
       </motion.div>
     </div>
@@ -2276,7 +2290,10 @@ Address: ${customerInfo.address}`;
   );
 }
 
+import { useProducts } from './hooks/useProducts';
+
 export default function App() {
+  const { products, loading, error } = useProducts();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedAbaya, setSelectedAbaya] = useState<Abaya | null>(null);
@@ -2364,11 +2381,25 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-20 relative z-10">
-                {SIGNATURE_ABAYAS.slice(0, 4).map((abaya, index) => (
-                  <div key={abaya.id} className={index % 2 === 1 ? 'md:mt-12' : ''}>
-                    <ProductCard abaya={abaya} onAddToCart={addToCart} onOpenModal={handleOpenModal} />
+                {loading ? (
+                  Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className={`aspect-[3/4] overflow-hidden bg-cream/50 relative rounded-sm animate-pulse ${i % 2 === 1 ? 'md:mt-12' : ''}`} />
+                  ))
+                ) : error ? (
+                  <div className="col-span-full text-center py-10 text-bordeaux/60 font-serif italic">
+                    <p>Failed to load collection. Please try again later.</p>
                   </div>
-                ))}
+                ) : products.length === 0 ? (
+                  <div className="col-span-full text-center py-10 text-bordeaux/60 font-serif italic">
+                    <p>No products available at the moment.</p>
+                  </div>
+                ) : (
+                  products.slice(0, 4).map((abaya, index) => (
+                    <div key={abaya.id} className={index % 2 === 1 ? 'md:mt-12' : ''}>
+                      <ProductCard abaya={abaya} onAddToCart={addToCart} onOpenModal={handleOpenModal} />
+                    </div>
+                  ))
+                )}
               </div>
               <div className="mt-32 text-center relative z-10">
                 <button
@@ -2503,7 +2534,7 @@ export default function App() {
             <Lookbook />
           </>
         ) : currentView === 'shop' ? (
-          <ShopPage onAddToCart={addToCart} onOpenModal={handleOpenModal} />
+          <ShopPage products={products} loading={loading} onAddToCart={addToCart} onOpenModal={handleOpenModal} />
         ) : currentView === 'story' ? (
           <StoryPage />
         ) : currentView === 'contact' ? (
@@ -2524,7 +2555,7 @@ export default function App() {
       {selectedAbaya && (
         <ProductModal
           abaya={selectedAbaya}
-          allAbayas={SIGNATURE_ABAYAS}
+          allAbayas={products}
           viewHistory={viewHistory}
           isOpen={!!selectedAbaya}
           onClose={() => setSelectedAbaya(null)}
