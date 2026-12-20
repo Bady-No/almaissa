@@ -1,11 +1,22 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 
+export type CurrencyCode = 'USD' | 'EUR' | 'MAD';
+
+export const formatPrice = (price: number | string, currency: CurrencyCode = 'USD'): string => {
+  const numeric = typeof price === 'number' ? price : parseFloat(String(price).replace(/[^0-9.-]/g, ''));
+  const value = Number.isFinite(numeric) ? numeric : 0;
+  if (currency === 'EUR') return `€${value}`;
+  if (currency === 'MAD') return `${value} DH`;
+  return `$${value}`;
+};
+
 export interface Product {
   id: number;
   name: string;
   collection: string;
   price: string;
+  currency?: CurrencyCode;
   image_url?: string;
   image: string;
   images?: string[];
@@ -35,16 +46,12 @@ export function useProducts() {
       }
 
       const mappedProducts: Product[] = (data || []).map((item) => {
-        // Ensure price is formatted as string if it's a number
-        const formattedPrice = typeof item.price === 'number' 
-          ? `${item.price.toFixed(2).replace('.', ',')}€` 
-          : (item.price || '0,00€');
-
         return {
           id: item.id,
           name: item.name,
           collection: item.collection || '',
-          price: formattedPrice,
+          price: formatPrice(item.price, item.currency || 'USD'),
+          currency: (item.currency || 'USD') as CurrencyCode,
           image_url: item.image_url || '',
           image: item.image_url || item.images?.[0] || '',
           images: item.images || [],

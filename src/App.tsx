@@ -33,6 +33,7 @@ interface Abaya {
   name: string;
   collection: string;
   price: string;
+  currency?: 'USD' | 'EUR' | 'MAD';
   image_url?: string;
   image: string;
   images?: string[];
@@ -55,6 +56,7 @@ interface CartItem {
   id: number;
   name: string;
   price: string;
+  currency?: 'USD' | 'EUR' | 'MAD';
   image: string;
   size?: string;
   quantity: number;
@@ -672,6 +674,7 @@ const ProductModal = ({ abaya, allAbayas, viewHistory, isOpen, onClose, onAddToC
       id: abaya.id,
       name: abaya.name,
       price: abaya.price,
+      currency: abaya.currency,
       image: abaya.image,
       size: selectedSize || undefined,
       quantity: quantity
@@ -945,7 +948,7 @@ const ProductModal = ({ abaya, allAbayas, viewHistory, isOpen, onClose, onAddToC
                     className="flex items-baseline gap-4 flex-wrap"
                   >
                     <span className="font-serif text-bordeaux" style={{ fontSize: '1.8rem', letterSpacing: '-0.01em' }}>
-                      {abaya.price}
+                      {formatPrice(abaya.price, abaya.currency)}
                     </span>
                     {quantity > 1 && (
                       <span className="text-xs text-bordeaux/40 font-display">
@@ -1247,6 +1250,7 @@ const ProductCard = ({ abaya, onAddToCart, onOpenModal }: { abaya: Abaya, onAddT
       id: abaya.id,
       name: abaya.name,
       price: abaya.price,
+      currency: abaya.currency,
       image: abaya.image,
       size: size,
       quantity: 1
@@ -1401,7 +1405,7 @@ const ProductCard = ({ abaya, onAddToCart, onOpenModal }: { abaya: Abaya, onAddT
       <div className="mt-6 text-center">
         <p className="text-[10px] uppercase tracking-[0.3em] text-gold mb-2 font-display">{abaya.collection}</p>
         <h3 className="text-lg md:text-xl font-serif text-bordeaux mb-2 group-hover:text-gold transition-colors duration-500">{abaya.name}</h3>
-        <p className="text-sm font-display text-bordeaux/60 tracking-widest">{abaya.price}</p>
+        <p className="text-sm font-display text-bordeaux/60 tracking-widest">{formatPrice(abaya.price, abaya.currency)}</p>
       </div>
     </motion.div>
   );
@@ -1418,9 +1422,6 @@ const CartDrawer = ({ isOpen, onClose, cartItems, onUpdateQuantity, onRemoveItem
   const parsePrice = (priceStr: string): number =>
     parseFloat(priceStr.replace(',', '.').replace(/[^0-9.]/g, '')) || 0;
 
-  const formatPrice = (amount: number): string =>
-    `${amount.toFixed(2).replace('.', ',')}€`;
-
   const totalPrice = cartItems.reduce((acc, item) =>
     acc + parsePrice(item.price) * item.quantity, 0);
 
@@ -1430,13 +1431,13 @@ const CartDrawer = ({ isOpen, onClose, cartItems, onUpdateQuantity, onRemoveItem
   };
 
   const confirmWhatsAppOrder = (customerInfo: CustomerInfo) => {
-    const itemsList = cartItems.map(item => `- ${item.name} (${item.size}) x ${item.quantity} - ${item.price}`).join('\n');
+    const itemsList = cartItems.map(item => `- ${item.name} (${item.size}) x ${item.quantity} - ${formatPrice(item.price, item.currency)}`).join('\n');
     const message = `Hello Al Maissa Label, I would like to place an order:
 ---
 Order Details:
 ${itemsList}
 
-Total: ${formatPrice(totalPrice)}
+Total: ${formatPrice(totalPrice, cartItems[0]?.currency)}
 ---
 Customer Details:
 Name: ${customerInfo.name}
@@ -1500,12 +1501,12 @@ Address: ${customerInfo.address}`;
                         <div className="flex items-baseline gap-2 mb-4">
                           <p className="font-serif text-bordeaux" style={{ fontSize: '1rem' }}>
                             {item.quantity > 1
-                              ? formatPrice(parsePrice(item.price) * item.quantity)
-                              : item.price}
+                              ? formatPrice(parsePrice(item.price) * item.quantity, item.currency)
+                              : formatPrice(item.price, item.currency)}
                           </p>
                           {item.quantity > 1 && (
                             <p className="text-[9px] text-bordeaux/40 font-display">
-                              ({item.price} ea)
+                              ({formatPrice(item.price, item.currency)} ea)
                             </p>
                           )}
                         </div>
@@ -1535,7 +1536,7 @@ Address: ${customerInfo.address}`;
               <div className="p-8 border-t border-bordeaux/5 space-y-6 bg-cream">
                 <div className="flex justify-between items-end">
                   <span className="text-[10px] uppercase tracking-[0.3em] text-bordeaux/40">Subtotal</span>
-                  <span className="text-2xl font-serif tracking-wide text-bordeaux">{formatPrice(totalPrice)}</span>
+                  <span className="text-2xl font-serif tracking-wide text-bordeaux">{formatPrice(totalPrice, cartItems[0]?.currency)}</span>
                 </div>
                 <button
                   onClick={handleCheckout}
@@ -2161,7 +2162,7 @@ const CartPage = ({ cartItems, onUpdateQuantity, onRemoveItem }: {
 }) => {
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const subtotal = cartItems.reduce((acc, item) => {
-    const price = parseFloat(item.price.replace('$', '').replace(',', ''));
+    const price = parseFloat(String(item.price).replace(/[^0-9.-]/g, ''));
     return acc + (price * item.quantity);
   }, 0);
 
@@ -2171,13 +2172,13 @@ const CartPage = ({ cartItems, onUpdateQuantity, onRemoveItem }: {
   };
 
   const confirmWhatsAppOrder = (customerInfo: CustomerInfo) => {
-    const itemsList = cartItems.map(item => `- ${item.name} (${item.size}) x ${item.quantity} - ${item.price}`).join('\n');
+    const itemsList = cartItems.map(item => `- ${item.name} (${item.size}) x ${item.quantity} - ${formatPrice(item.price, item.currency)}`).join('\n');
     const message = `Hello Al Maissa Label, I would like to place an order:
 ---
 Order Details:
 ${itemsList}
 
-Total: $${subtotal.toLocaleString()}
+Total: ${formatPrice(subtotal, cartItems[0]?.currency)}
 ---
 Customer Details:
 Name: ${customerInfo.name}
@@ -2216,11 +2217,11 @@ Address: ${customerInfo.address}`;
                     <h3 className="text-xl md:text-2xl font-serif text-bordeaux">{item.name}</h3>
                     <div className="text-right">
                       <p className="text-lg font-display text-bordeaux">
-                        ${(parseFloat(item.price.replace('$', '').replace(',', '')) * item.quantity).toLocaleString()}
+                        {formatPrice(parseFloat(String(item.price).replace(/[^0-9.-]/g, '')) * item.quantity, item.currency)}
                       </p>
                       {item.quantity > 1 && (
                         <p className="text-[10px] text-bordeaux/40 font-display">
-                          ({item.price} each)
+                          ({formatPrice(item.price, item.currency)} each)
                         </p>
                       )}
                     </div>
@@ -2248,7 +2249,7 @@ Address: ${customerInfo.address}`;
             <div className="flex justify-between items-end mb-12">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.3em] text-bordeaux/40 mb-2">Subtotal</p>
-                <p className="text-4xl font-serif text-bordeaux">${subtotal.toLocaleString()}</p>
+                <p className="text-4xl font-serif text-bordeaux">{formatPrice(subtotal, cartItems[0]?.currency)}</p>
               </div>
               <p className="text-[10px] text-bordeaux/40 italic">Taxes and shipping calculated at checkout</p>
             </div>
@@ -2300,7 +2301,7 @@ Address: ${customerInfo.address}`;
   );
 }
 
-import { useProducts } from './hooks/useProducts';
+import { formatPrice, useProducts } from './hooks/useProducts';
 
 export default function App() {
   const { products, loading, error } = useProducts();
