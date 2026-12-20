@@ -33,12 +33,22 @@ interface Abaya {
   name: string;
   collection: string;
   price: string;
+  image_url?: string;
   image: string;
   images?: string[];
   description?: string;
   sizes?: string[];
   status?: 'new arrival' | 'limited edition' | 'sold out' | string;
 }
+
+const getProductImages = (product: Abaya): string[] => {
+  const cover = product.image_url || product.images?.[0];
+  if (!cover) return [];
+  return [
+    cover,
+    ...(product.images || []).filter((img) => img !== cover),
+  ];
+};
 
 interface CartItem {
   cartId: string;
@@ -635,7 +645,7 @@ const ProductModal = ({ abaya, allAbayas, viewHistory, isOpen, onClose, onAddToC
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
 
-  const productImages = abaya.images || [abaya.image];
+  const productImages = getProductImages(abaya);
 
   useEffect(() => {
     setSelectedSize(null);
@@ -1219,7 +1229,7 @@ const ProductCard = ({ abaya, onAddToCart, onOpenModal }: { abaya: Abaya, onAddT
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
-  const productImages = abaya.images || [abaya.image];
+  const productImages = getProductImages(abaya);
 
   const nextImage = (e: React.MouseEvent) => {
     e.stopPropagation();

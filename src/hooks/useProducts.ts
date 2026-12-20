@@ -6,6 +6,7 @@ export interface Product {
   name: string;
   collection: string;
   price: string;
+  image_url?: string;
   image: string;
   images?: string[];
   description?: string;
@@ -34,9 +35,6 @@ export function useProducts() {
       }
 
       const mappedProducts: Product[] = (data || []).map((item) => {
-        // Fallback image logic
-        const mainImage = item.image_url || (item.images && item.images.length > 0 ? item.images[0] : '');
-        
         // Ensure price is formatted as string if it's a number
         const formattedPrice = typeof item.price === 'number' 
           ? `${item.price.toFixed(2).replace('.', ',')}€` 
@@ -47,8 +45,9 @@ export function useProducts() {
           name: item.name,
           collection: item.collection || '',
           price: formattedPrice,
-          image: mainImage,
-          images: item.images || [mainImage],
+          image_url: item.image_url || '',
+          image: item.image_url || item.images?.[0] || '',
+          images: item.images || [],
           description: item.description || '',
           sizes: item.sizes || [],
           status: item.status || '',
